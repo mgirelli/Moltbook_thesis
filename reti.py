@@ -138,3 +138,40 @@ def coppie_per_finestra(interazioni, inizio, fine, freq="7D", orientate=False):
     out["data"] = [inizio + i * freq for i in out.index]
     return out.reset_index(drop=True)[["data", "n_interazioni", "n_coppie",
                                        "coppie_2plus_thread", "quota_coppie_ricorrenti"]]
+
+
+def episodi(data, ore=24):
+    data = data.sort_values("t")
+    fine = data["t"].max()
+    righe = []
+
+    for thread, g in data.groupby("thread"):
+        if len(g) < 2:
+            continue
+        primo, secondo = g.iloc[0], g.iloc[1]
+        A, B, C = primo["destinatario"], primo["mittente"], secondo["mittente"]
+
+        # primo commento al post, tre autori distinti
+        if primo["tipo_dest"] != "post" or len({A, B, C}) < 3:
+            continue
+        # 24 ore complete dopo il commento di C
+        if secondo["t"] + pd.Timedelta(hours=ore) > fine:
+            continue
+
+        c_risponde_b = (secondo["tipo_dest"] == "commento"
+                        and secondo["destinatario"] == B)
+        b_torna = b_risponde_c = False
+
+        if c_risponde_b:
+            dopo = data[(data["community"] == primo["community"])
+                        & (data["mittente"] == B)
+                        & (data["t"] > secondo["t"])
+                        & (data["t"] <= secondo["t"] + pd.Timedelta(hours=ore))]
+            b_torna = len(dopo) > 0
+            b_risponde_c = ((dopo["thread"] == thread)
+                            & (dopo["destinatario"] == C)
+                            & (dopo["tipo_dest"] == "commento")).any()
+
+        righe.append((primo["community"], c_risponde_b, b_torna, b_risponde_c))
+
+    return pd.DataFrame(righe, columns=["community", "c_risponde_b", "b_torna", "b_risponde_c"])
