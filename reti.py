@@ -141,6 +141,21 @@ def coppie_per_finestra(interazioni, inizio, fine, freq="7D", orientate=False):
 
 
 def episodi(data, ore=24):
+    """
+    Costruisce una riga per ogni thread eleggibile e misura cosa succede ai primi due commenti.
+
+    Un thread è eleggibile se:
+      - il primo commento (B) è rivolto al post di A;
+      - il secondo commento (C) è di un terzo autore, diverso da A e da B;
+
+    Per ogni thread eleggibile restituisce:
+      - c_risponde_b: C risponde al commento di B anziché al post;
+      - b_torna: (solo se c_risponde_b) B commenta di nuovo nella stessa
+        community entro `ore` ore dal commento di C, anche in un altro thread;
+      - b_risponde_c: (solo se c_risponde_b) B risponde direttamente al
+        commento di C nello stesso thread entro `ore` ore.
+        Implica b_torna.
+    """
     data = data.sort_values("t")
     fine = data["t"].max()
     righe = []
@@ -148,7 +163,7 @@ def episodi(data, ore=24):
     for thread, g in data.groupby("thread"):
         if len(g) < 2:
             continue
-        primo, secondo = g.iloc[0], g.iloc[1]
+        primo, secondo = g.iloc[0], g.iloc[1]    
         A, B, C = primo["destinatario"], primo["mittente"], secondo["mittente"]
 
         # primo commento al post, tre autori distinti
